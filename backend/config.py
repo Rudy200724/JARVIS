@@ -12,7 +12,6 @@ elevenlabs_key = os.getenv("ELEVENLABS_KEY")
 MAX_TOKENS = 1024
 
 MODELS = [
-    "google/gemini-2.5-flash",
     "openai/gpt-4o-mini",
     "deepseek/deepseek-chat-v3-0324",
 ]
