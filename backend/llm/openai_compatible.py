@@ -1,6 +1,18 @@
+
+import logging
 from collections.abc import Iterator, Sequence
-from openai import OpenAI
-from llm.llm_provider import LLMProvider, LLMChunk, Message
+
+from openai import OpenAI, APIError
+
+from llm.llm_provider import (
+    LLMProvider,
+    LLMChunk,
+    Message,
+    LLMProviderError,
+)
+
+logger = logging.getLogger(__name__)
+
 
 class OpenAICompatibleProvider(LLMProvider):
 
@@ -14,7 +26,11 @@ class OpenAICompatibleProvider(LLMProvider):
 
         self.model = model
         self.include_usage = include_usage
-        self.client = OpenAI(api_key=api_key, base_url=base_url)
+
+        self.client = OpenAI(
+            api_key=api_key,
+            base_url=base_url,
+        )
 
     def stream(
         self,
@@ -23,27 +39,45 @@ class OpenAICompatibleProvider(LLMProvider):
         max_tokens: int = 1024,
     ) -> Iterator[LLMChunk]:
 
-        with self.client.chat.completions.create(
-            model=self.model,
-            messages=list(messages),
-            max_tokens=max_tokens,
-            stream=True,
-            stream_options=(
-                {"include_usage": True}
-                if self.include_usage
-                else None
-            ),
-        ) as response:
+        logger.debug("Requesting model: %s", self.model)
 
-            for chunk in response:
+        options = {}
 
-                if chunk.choices:
-                    delta = chunk.choices[0].delta.content
+        if self.include_usage:
+            options["stream_options"] = {
+                "include_usage": True
+            }
 
-                    if delta:
-                        yield LLMChunk(text=delta)
+        try:
+            with self.client.chat.completions.create(
+                model=self.model,
+                messages=list(messages),
+                max_tokens=max_tokens,
+                stream=True,
+                **options,
+            ) as response:
 
-                if chunk.usage is not None:
-                    yield LLMChunk(
-                        total_tokens=chunk.usage.total_tokens
-                    )
+                for chunk in response:
+
+                    if chunk.choices:
+                        delta = chunk.choices[0].delta.content
+
+                        if delta:
+                            yield LLMChunk(text=delta)
+
+                    if chunk.usage is not None:
+                        yield LLMChunk(
+                            total_tokens=chunk.usage.total_tokens
+                        )
+
+        except APIError as exc:
+
+            logger.debug(
+                "Model %s failed with %s",
+                self.model,
+                type(exc).__name__,
+            )
+
+            raise LLMProviderError(
+                f"Generation failed for {self.model}"
+            ) from exc

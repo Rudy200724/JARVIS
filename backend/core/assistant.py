@@ -2,14 +2,31 @@ from core.brain import Brain
 from speech.tts import TTS
 from speech.stt import STT
 from tools.system import execute_command
+from config import openrouter_key, MODELS, messages, MAX_TOKENS
+from llm.openai_compatible import OpenAICompatibleProvider
 
 class Assistant:
 
     def __init__(self):
-        
-        self.brain=Brain()
-        self.stt=None
-        self.tts=None
+
+        providers = [
+        OpenAICompatibleProvider(
+            model=model,
+            base_url="https://openrouter.ai/api/v1",
+            api_key=openrouter_key or "sk-dummy-key",
+            include_usage=True,
+        )
+            for model in MODELS
+        ]
+
+        self.brain = Brain(
+            providers=providers,
+            initial_messages=messages,
+            max_tokens=MAX_TOKENS,
+        )
+
+        self.stt = None
+        self.tts = None
     
     def generate_response(self,user_input:str)->str:
 

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Sequence, TypedDict
+from typing import TypedDict
 
 
 class Message(TypedDict):
@@ -15,13 +15,22 @@ class LLMChunk:
     total_tokens: int | None = None
 
 
+class LLMProviderError(Exception):
+    """Raised when an LLM provider fails to generate a response."""
+
+
 class LLMProvider(ABC):
     """
     Common interface for local and cloud LLM providers.
     """
 
     @abstractmethod
-    def stream(self, messages: Sequence[Message], *, max_tokens: int = 1024) -> Iterator[LLMChunk]:
+    def stream(
+        self,
+        messages: Sequence[Message],
+        *,
+        max_tokens: int = 1024,
+    ) -> Iterator[LLMChunk]:
         """
         Generate and stream a response.
 
@@ -30,5 +39,8 @@ class LLMProvider(ABC):
 
         total_tokens represents cumulative usage for
         the current request, when available.
+
+        Raises:
+            LLMProviderError: If the provider fails.
         """
         raise NotImplementedError
